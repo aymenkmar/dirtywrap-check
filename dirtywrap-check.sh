@@ -49,6 +49,15 @@ DEBIAN_12_FIXED="6.1.195-1"    # bookworm
 DEBIAN_13_FIXED="6.12.122-1"   # trixie
 DEBIAN_UNSTABLE_FIXED="7.3.9-1" # sid
 
+# Ubuntu: confirmed directly from ubuntu.com/security/CVE-2026-145930 as of
+# 2026-12-17 (Ubuntu priority: High). No USN/fixed linux-image has shipped
+# for ANY currently-supported release yet -- the `linux` source package is
+# marked "Vulnerable" for every release below. Only releases already past
+# EOL at disclosure time are "Not affected". Update this list once Canonical
+# ships a fix (watch for a USN mentioning CVE-2026-145930).
+UBUNTU_CONFIRMED_VULNERABLE="20.04 22.04 24.04 26.04 26.10"
+UBUNTU_CONFIRMED_NOT_AFFECTED="18.04 16.04 14.04"
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -192,9 +201,29 @@ case "$DISTRO_ID" in
             VERDICT="UNKNOWN"; DETAIL="could not read installed linux-image package version (package manager unavailable or Debian release '$DISTRO_VER' not in table) -- compare uname -r's upstream family against the fixed-versions table manually"
         fi
         ;;
-    ubuntu|sles|opensuse*|sle-micro)
+    ubuntu)
+        case " $UBUNTU_CONFIRMED_VULNERABLE " in
+            *" $DISTRO_VER "*)
+                VERDICT="VULNERABLE"
+                DETAIL="Ubuntu's own CVE tracker (ubuntu.com/security/CVE-2026-145930, checked 2026-12-17) lists the 'linux' source package as Vulnerable for $DISTRO_VER with no USN/fixed linux-image published yet (Ubuntu priority: High). Apply the interim tls-module mitigation below and watch for a USN mentioning this CVE -- re-run this script after installing it and rebooting."
+                ;;
+            *)
+                case " $UBUNTU_CONFIRMED_NOT_AFFECTED " in
+                    *" $DISTRO_VER "*)
+                        VERDICT="PATCHED"
+                        DETAIL="Ubuntu's own CVE tracker lists $DISTRO_VER as Not affected (release predates the vulnerable code / already EOL)"
+                        ;;
+                    *)
+                        VERDICT="UNKNOWN"
+                        DETAIL="Ubuntu release '$DISTRO_VER' wasn't in this script's confirmed snapshot of ubuntu.com/security/CVE-2026-145930 -- check that page directly"
+                        ;;
+                esac
+                ;;
+        esac
+        ;;
+    sles|opensuse*|sle-micro)
         VERDICT="UNKNOWN"
-        DETAIL="no vendor-confirmed patched build for ${DISTRO_ID} was available as of 2026-12-17 (advisory was pending) -- check your distro's own security tracker/USN for CVE-2026-145930 rather than trusting this script's upstream table, since ${DISTRO_ID} kernel versioning does not track upstream x.y.z numbers 1:1"
+        DETAIL="no vendor-confirmed patched build for ${DISTRO_ID} was available as of 2026-12-17 (advisory was pending) -- check your distro's own security tracker for CVE-2026-145930 rather than trusting this script's upstream table, since ${DISTRO_ID} kernel versioning does not track upstream x.y.z numbers 1:1"
         ;;
     *)
         # Generic fallback: vanilla/self-compiled kernels, Amazon Linux,
